@@ -1,0 +1,1678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cross Talk</title>
+
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;0,700;1,300;1,400&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ==============================
+       CSS VARIABLES & RESET
+    ============================== */
+    :root {
+      --bg:         #2b1c4d;
+      --bg-dark:    #1e1237;
+      --bg-light:   #3a2760;
+      --text:       #ffffff;
+      --accent:     #e8dff1;
+      --card-1:     #dcd3e6;
+      --card-2:     #ffffff;
+      --gold:       #c9a96e;
+      --gold-light: #e8cfa0;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; font-size: 16px; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'EB Garamond', 'Times New Roman', serif;
+      overflow-x: hidden;
+      cursor: none;
+    }
+
+    /* ==============================
+       CUSTOM CURSOR
+    ============================== */
+    #cursor {
+      position: fixed;
+      width: 12px; height: 12px;
+      background: var(--gold);
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 9999;
+      transform: translate(-50%,-50%);
+      transition: transform 0.1s, width 0.2s, height 0.2s, background 0.2s;
+      mix-blend-mode: screen;
+    }
+    #cursor-ring {
+      position: fixed;
+      width: 36px; height: 36px;
+      border: 1.5px solid var(--gold-light);
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 9998;
+      transform: translate(-50%,-50%);
+      transition: transform 0.18s ease, width 0.25s, height 0.25s, opacity 0.2s;
+      opacity: 0.5;
+    }
+    body:hover #cursor { opacity: 1; }
+
+    /* ==============================
+       CLOUD BACKGROUND LAYER
+       — replaces the old eye canvas.
+       Clouds are CSS divs, not canvas,
+       for smooth GPU-composited motion.
+    ============================== */
+
+    /* Fixed wrapper behind everything */
+    #cloud-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+      /* Rich deep purple base that matches the site palette */
+      background: radial-gradient(ellipse at 20% 50%, #3b1e6e 0%, #2b1c4d 40%, #1a0f30 100%);
+    }
+
+    /* Each .cloud is a pill/ellipse div animated to drift left→right
+       or right→left at different speeds and heights.
+       We use multiple box-shadows to build up fluffy lobes. */
+    .cloud {
+      position: absolute;
+      border-radius: 50%;
+      /* Base cloud opacity — kept subtle so content stays readable */
+      opacity: 0;
+      animation: cloudDrift linear infinite;
+      will-change: transform, opacity;
+    }
+
+    /* ── Cloud fade in keyframe shared by all clouds ── */
+    @keyframes cloudFadeIn {
+      to { opacity: var(--cloud-opacity, 0.18); }
+    }
+
+    /* ── Main drift animation (left to right) ── */
+    @keyframes cloudDrift {
+      0%   { transform: translateX(var(--start-x)); }
+      100% { transform: translateX(var(--end-x)); }
+    }
+
+    /* ── Reverse drift (right to left) ── */
+    @keyframes cloudDriftRev {
+      0%   { transform: translateX(var(--start-x)); }
+      100% { transform: translateX(var(--end-x)); }
+    }
+
+    /* ── Gentle vertical float layered on top of horizontal drift ── */
+    .cloud-inner {
+      width: 100%; height: 100%;
+      animation: cloudFloat ease-in-out infinite alternate;
+      will-change: transform;
+    }
+    @keyframes cloudFloat {
+      0%   { transform: translateY(0px); }
+      100% { transform: translateY(var(--float-y, -18px)); }
+    }
+
+    /* ── Grain texture overlay for depth ── */
+    #cloud-bg::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      opacity: 0.35;
+    }
+
+    /* ==============================
+       STAR PARTICLES
+       Small twinkling dots scattered
+       behind the clouds for depth.
+    ============================== */
+    .star {
+      position: absolute;
+      border-radius: 50%;
+      background: white;
+      animation: starTwinkle ease-in-out infinite alternate;
+      will-change: opacity;
+    }
+    @keyframes starTwinkle {
+      0%   { opacity: 0.05; }
+      100% { opacity: 0.55; }
+    }
+
+    /* ==============================
+       NAVBAR
+    ============================== */
+    nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      background: rgba(43,28,77,0.82);
+      backdrop-filter: blur(20px) saturate(1.5);
+      border-bottom: 1px solid rgba(232,223,241,0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 5%;
+      height: 68px;
+      transition: background 0.4s;
+    }
+    nav.scrolled { background: rgba(30,18,55,0.96); }
+
+    .nav-logo {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--text);
+      text-decoration: none;
+      position: relative;
+    }
+    .nav-logo span { color: var(--gold); }
+    .nav-logo::after {
+      content: '';
+      position: absolute;
+      bottom: -3px; left: 0;
+      width: 0; height: 1px;
+      background: var(--gold);
+      transition: width 0.4s ease;
+    }
+    .nav-logo:hover::after { width: 100%; }
+
+    .nav-links {
+      display: flex;
+      gap: 2.5rem;
+      list-style: none;
+    }
+    .nav-links a {
+      color: var(--accent);
+      text-decoration: none;
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      position: relative;
+      padding-bottom: 4px;
+      transition: color 0.3s;
+    }
+    .nav-links a::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 50%;
+      width: 0; height: 1px;
+      background: var(--gold);
+      transform: translateX(-50%);
+      transition: width 0.35s ease;
+    }
+    .nav-links a:hover { color: var(--gold-light); }
+    .nav-links a:hover::after { width: 100%; }
+
+    /* Mobile hamburger */
+    .hamburger {
+      display: none;
+      flex-direction: column;
+      gap: 5px;
+      cursor: pointer;
+      padding: 4px;
+    }
+    .hamburger span {
+      display: block;
+      width: 26px; height: 2px;
+      background: var(--accent);
+      transition: all 0.3s ease;
+    }
+    .hamburger.open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+    .hamburger.open span:nth-child(2) { opacity: 0; }
+    .hamburger.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+
+    /* ==============================
+       MAIN / SECTIONS
+    ============================== */
+    main { position: relative; z-index: 2; }
+
+    section {
+      min-height: 100vh;
+      padding: 120px 5% 80px;
+      position: relative;
+    }
+
+    .divider {
+      width: 80px; height: 1px;
+      background: linear-gradient(90deg, transparent, var(--gold), transparent);
+      margin: 2rem auto;
+    }
+
+    /* ==============================
+       HOME SECTION
+    ============================== */
+    #home {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+      padding-top: 160px;
+      overflow: hidden;
+    }
+
+    .home-tag {
+      font-size: 0.8rem;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: var(--gold);
+      opacity: 0;
+      animation: fadeUp 0.8s 0.2s forwards;
+    }
+    .home-title {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(3.5rem, 9vw, 8rem);
+      font-weight: 700;
+      line-height: 1.0;
+      color: var(--text);
+      margin: 1rem 0;
+      opacity: 0;
+      animation: fadeUp 0.9s 0.4s forwards;
+    }
+    .home-title em { font-style: italic; color: var(--gold-light); }
+
+    .home-subtitle {
+      font-size: clamp(1rem, 2vw, 1.25rem);
+      color: var(--accent);
+      max-width: 640px;
+      line-height: 1.8;
+      margin-bottom: 2.5rem;
+      opacity: 0;
+      animation: fadeUp 0.9s 0.6s forwards;
+    }
+
+    /* CTA Button */
+    .cta-btn {
+      display: inline-block;
+      padding: 14px 40px;
+      border: 1.5px solid var(--gold);
+      color: var(--gold-light);
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      text-decoration: none;
+      position: relative;
+      overflow: hidden;
+      transition: color 0.35s;
+      opacity: 0;
+      animation: fadeUp 0.9s 0.8s forwards;
+    }
+    .cta-btn::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: var(--gold);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 0.4s ease;
+      z-index: -1;
+    }
+    .cta-btn:hover::before { transform: scaleX(1); }
+    .cta-btn:hover { color: var(--bg-dark); }
+
+    /* Home Cards */
+    .home-cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2rem;
+      margin-top: 5rem;
+      width: 100%;
+      max-width: 1100px;
+    }
+
+    .gen-card {
+      background: rgba(220,211,230,0.06);
+      border: 1px solid rgba(232,223,241,0.12);
+      border-radius: 4px;
+      padding: 2.5rem;
+      position: relative;
+      overflow: hidden;
+      opacity: 0;
+      transform: translateY(40px);
+      transition: transform 0.5s ease, background 0.3s, border-color 0.3s, box-shadow 0.3s;
+    }
+    .gen-card:hover {
+      background: rgba(220,211,230,0.1);
+      border-color: rgba(201,169,110,0.35);
+      box-shadow: 0 8px 40px rgba(0,0,0,0.4);
+      transform: translateY(-4px);
+    }
+    .gen-card.visible { opacity: 1; transform: translateY(0); }
+
+    .gen-card-label {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 0.75rem;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 0.75rem;
+    }
+    .gen-card h3 {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.9rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 1rem;
+    }
+    .gen-card ul { list-style: none; padding: 0; }
+    .gen-card ul li {
+      font-size: 0.95rem;
+      color: var(--accent);
+      line-height: 1.7;
+      padding: 0.45rem 0 0.45rem 1.2rem;
+      border-bottom: 1px solid rgba(232,223,241,0.07);
+      position: relative;
+    }
+    .gen-card ul li::before {
+      content: '→';
+      position: absolute;
+      left: 0;
+      color: var(--gold);
+      font-size: 0.8rem;
+    }
+
+    /* Social card */
+    .social-card {
+      grid-column: 1 / -1;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(201,169,110,0.2);
+      border-radius: 4px;
+      padding: 2.5rem;
+      opacity: 0;
+      transform: translateY(40px);
+      transition: transform 0.5s ease 0.2s, background 0.3s, box-shadow 0.3s;
+    }
+    .social-card.visible { opacity: 1; transform: translateY(0); }
+    .social-card:hover { background: rgba(255,255,255,0.07); box-shadow: 0 8px 40px rgba(0,0,0,0.3); }
+    .social-card h3 {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.7rem;
+      color: var(--gold-light);
+      margin-bottom: 1rem;
+    }
+    .social-card p { color: var(--accent); line-height: 1.9; font-size: 1.05rem; }
+
+    /* Quote block */
+    .quote-block {
+      border-left: 3px solid var(--gold);
+      padding: 1rem 1.5rem;
+      margin: 1.5rem 0;
+      font-style: italic;
+      color: var(--card-1);
+      font-size: 1.05rem;
+      background: rgba(201,169,110,0.05);
+    }
+
+    /* ==============================
+       CONTENT SECTION
+    ============================== */
+    #content {
+      background: linear-gradient(180deg, rgba(30,18,55,0.7) 0%, rgba(43,28,77,0.7) 100%);
+    }
+
+    .section-header {
+      text-align: center;
+      margin-bottom: 4rem;
+    }
+    .section-header .tag {
+      font-size: 0.75rem;
+      letter-spacing: 0.35em;
+      text-transform: uppercase;
+      color: var(--gold);
+    }
+    .section-header h2 {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(2.5rem, 5vw, 4.5rem);
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.1;
+      margin: 0.5rem 0;
+    }
+    .section-header p {
+      color: var(--accent);
+      max-width: 600px;
+      margin: 0 auto;
+      font-size: 1.05rem;
+      line-height: 1.8;
+    }
+
+    /* Mental health cards */
+    .mh-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1.5rem;
+      max-width: 1100px;
+      margin: 0 auto 4rem;
+    }
+    .mh-card {
+      background: linear-gradient(135deg, rgba(220,211,230,0.08), rgba(220,211,230,0.03));
+      border: 1px solid rgba(232,223,241,0.1);
+      border-radius: 4px;
+      padding: 2rem;
+      position: relative;
+      overflow: hidden;
+      opacity: 0;
+      transform: scale(0.95);
+      transition: all 0.5s ease;
+    }
+    .mh-card.visible { opacity: 1; transform: scale(1); }
+    .mh-card:hover {
+      border-color: var(--gold);
+      box-shadow: 0 0 30px rgba(201,169,110,0.12);
+      transform: translateY(-5px) scale(1.01);
+    }
+    .mh-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--gold), transparent);
+    }
+    .mh-card .icon { font-size: 2rem; margin-bottom: 1rem; display: block; }
+    .mh-card h4 {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.5rem;
+      color: var(--gold-light);
+      margin-bottom: 0.75rem;
+    }
+    .mh-card p { color: var(--accent); font-size: 0.95rem; line-height: 1.75; }
+
+    /* Author quote */
+    .author-section {
+      max-width: 800px;
+      margin: 4rem auto 0;
+      text-align: center;
+      opacity: 0;
+      transform: translateY(30px);
+      transition: all 0.7s ease;
+    }
+    .author-section.visible { opacity: 1; transform: translateY(0); }
+    .author-section blockquote {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(1.3rem, 2.5vw, 1.8rem);
+      font-style: italic;
+      color: var(--card-1);
+      line-height: 1.7;
+      position: relative;
+      padding: 2rem 3rem;
+    }
+    .author-section blockquote::before,
+    .author-section blockquote::after {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 5rem;
+      color: var(--gold);
+      opacity: 0.3;
+      position: absolute;
+      line-height: 1;
+    }
+    .author-section blockquote::before { content: '\201C'; top: 0; left: 0; }
+    .author-section blockquote::after  { content: '\201D'; bottom: -1rem; right: 0; }
+
+    /* Causes grid */
+    .causes-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+      max-width: 900px;
+      margin: 2rem auto;
+    }
+    .cause-pill {
+      background: rgba(201,169,110,0.08);
+      border: 1px solid rgba(201,169,110,0.25);
+      border-radius: 2px;
+      padding: 0.9rem 1.2rem;
+      color: var(--accent);
+      font-size: 0.9rem;
+      text-align: center;
+      letter-spacing: 0.05em;
+      transition: all 0.3s;
+      opacity: 0;
+      transform: translateY(15px);
+    }
+    .cause-pill.visible { opacity: 1; transform: translateY(0); }
+    .cause-pill:hover {
+      background: rgba(201,169,110,0.15);
+      border-color: var(--gold);
+      color: var(--gold-light);
+    }
+
+    /* ==============================
+       FURTHER SECTION
+    ============================== */
+    #further {
+      background: linear-gradient(180deg, rgba(43,28,77,0.5) 0%, rgba(30,18,55,0.95) 100%);
+    }
+
+    .team-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 2rem;
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+    .team-card {
+      background: linear-gradient(145deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02));
+      border: 1px solid rgba(232,223,241,0.1);
+      border-radius: 4px;
+      padding: 2.5rem 2rem;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+      opacity: 0;
+      transform: translateY(30px);
+      transition: all 0.5s ease;
+      cursor: default;
+    }
+    .team-card.visible { opacity: 1; transform: translateY(0); }
+    .team-card:hover {
+      border-color: rgba(201,169,110,0.4);
+      box-shadow: 0 10px 50px rgba(0,0,0,0.4), inset 0 0 30px rgba(201,169,110,0.03);
+      transform: translateY(-6px);
+    }
+    .team-card::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--gold), transparent);
+      transform: scaleX(0);
+      transition: transform 0.4s ease;
+    }
+    .team-card:hover::after { transform: scaleX(1); }
+
+    .team-avatar {
+      width: 70px; height: 70px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(201,169,110,0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 1.5rem;
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: var(--gold);
+      background: rgba(201,169,110,0.06);
+      position: relative;
+    }
+    .team-avatar::after {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+      border: 1px solid rgba(201,169,110,0.15);
+    }
+    .team-card h4 {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.4rem;
+      color: var(--text);
+      margin-bottom: 0.25rem;
+    }
+    .team-card .age {
+      font-size: 0.78rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 0.75rem;
+    }
+    .team-card .role {
+      font-size: 0.9rem;
+      color: var(--accent);
+      line-height: 1.5;
+      margin-bottom: 1.25rem;
+      min-height: 2.5rem;
+    }
+    .team-card .email-link {
+      display: inline-block;
+      font-size: 0.8rem;
+      color: var(--gold-light);
+      text-decoration: none;
+      letter-spacing: 0.04em;
+      border-bottom: 1px solid rgba(201,169,110,0.3);
+      padding-bottom: 2px;
+      transition: all 0.3s;
+      word-break: break-all;
+    }
+    .team-card .email-link:hover { color: var(--gold); border-bottom-color: var(--gold); }
+
+    /* ==============================
+       FOOTER
+    ============================== */
+    footer {
+      position: relative;
+      z-index: 2;
+      text-align: center;
+      padding: 3rem 5%;
+      border-top: 1px solid rgba(232,223,241,0.06);
+      font-size: 0.85rem;
+      color: rgba(232,223,241,0.4);
+      letter-spacing: 0.1em;
+    }
+    footer .footer-logo {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.5rem;
+      color: var(--text);
+      margin-bottom: 0.5rem;
+    }
+    footer .footer-logo span { color: var(--gold); }
+
+    /* ==============================
+       SCROLL INDICATOR
+    ============================== */
+    .scroll-indicator {
+      position: absolute;
+      bottom: 3rem;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      opacity: 0;
+      animation: fadeIn 1s 1.5s forwards;
+      color: var(--accent);
+      font-size: 0.7rem;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+    }
+    .scroll-line {
+      width: 1px; height: 50px;
+      background: linear-gradient(180deg, var(--gold), transparent);
+      animation: scrollDown 2s infinite;
+    }
+
+    /* ==============================
+       KEYFRAMES
+    ============================== */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(30px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+    @keyframes scrollDown {
+      0%   { transform: scaleY(0); transform-origin: top; }
+      50%  { transform: scaleY(1); transform-origin: top; }
+      51%  { transform: scaleY(1); transform-origin: bottom; }
+      100% { transform: scaleY(0); transform-origin: bottom; }
+    }
+
+    /* ==============================
+       PROGRESS BAR
+    ============================== */
+    #progress {
+      position: fixed;
+      top: 68px; left: 0;
+      height: 2px; width: 0%;
+      background: linear-gradient(90deg, var(--gold), var(--gold-light));
+      z-index: 101;
+      transition: width 0.1s linear;
+    }
+
+    /* ==============================
+       RESPONSIVE
+    ============================== */
+    @media (max-width: 768px) {
+      nav { padding: 0 4%; }
+      .nav-links {
+        position: fixed;
+        top: 68px; right: -100%;
+        width: 70%;
+        height: calc(100vh - 68px);
+        background: rgba(30,18,55,0.98);
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3rem;
+        transition: right 0.4s ease;
+        backdrop-filter: blur(20px);
+        border-left: 1px solid rgba(232,223,241,0.08);
+      }
+      .nav-links.open { right: 0; }
+      .nav-links a { font-size: 1.3rem; }
+      .hamburger { display: flex; }
+      .home-cards { grid-template-columns: 1fr; }
+      .social-card { grid-column: 1; }
+      section { padding: 100px 5% 60px; }
+      .author-section blockquote { padding: 2rem 1.5rem; font-size: 1.2rem; }
+    }
+
+    /* ==============================
+       CHATBOT WIDGET STYLES
+    ============================== */
+    #chatbot-widget {
+      position: fixed;
+      bottom: 28px; right: 28px;
+      z-index: 99999;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+    }
+    #chatbot-toggle {
+      width: 62px; height: 62px;
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #7c3aed, #a855f7);
+      box-shadow: 0 6px 30px rgba(124,58,237,0.55), 0 2px 8px rgba(0,0,0,0.3);
+      transition: transform 0.3s cubic-bezier(.34,1.56,.64,1), box-shadow 0.3s ease;
+      position: relative;
+      z-index: 2;
+      flex-shrink: 0;
+    }
+    #chatbot-toggle:hover {
+      transform: scale(1.1);
+      box-shadow: 0 10px 40px rgba(124,58,237,0.7), 0 4px 12px rgba(0,0,0,0.3);
+    }
+    #chatbot-toggle:active { transform: scale(0.95); }
+    .icon-robot, .icon-close {
+      position: absolute;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .icon-close { opacity: 0; transform: rotate(-90deg) scale(0.6); }
+    #chatbot-widget.open .icon-robot { opacity: 0; transform: rotate(90deg) scale(0.6); }
+    #chatbot-widget.open .icon-close { opacity: 1; transform: rotate(0deg) scale(1); }
+    .notif-dot {
+      position: absolute;
+      top: 4px; right: 4px;
+      width: 13px; height: 13px;
+      background: #f97316;
+      border-radius: 50%;
+      border: 2px solid #2b1c4d;
+      animation: pulse-dot 2s infinite;
+      transition: opacity 0.3s;
+    }
+    #chatbot-widget.open .notif-dot { opacity: 0; }
+    @keyframes pulse-dot {
+      0%,100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(249,115,22,0.5); }
+      50%      { transform: scale(1.1); box-shadow: 0 0 0 5px rgba(249,115,22,0); }
+    }
+    #chatbot-window {
+      width: 370px;
+      max-height: 580px;
+      background: #ffffff;
+      border-radius: 20px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.35), 0 4px 20px rgba(124,58,237,0.2);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      margin-bottom: 14px;
+      opacity: 0;
+      transform: translateY(20px) scale(0.92);
+      transform-origin: bottom right;
+      pointer-events: none;
+      transition: opacity 0.35s cubic-bezier(.4,0,.2,1), transform 0.35s cubic-bezier(.34,1.2,.64,1);
+    }
+    #chatbot-widget.open #chatbot-window {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: all;
+    }
+    .chat-header {
+      background: linear-gradient(135deg, #6d28d9, #9333ea);
+      padding: 16px 18px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .chat-header-avatar {
+      width: 40px; height: 40px;
+      background: rgba(255,255,255,0.15);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .chat-header-info { flex: 1; }
+    .chat-header-name { font-weight: 700; font-size: 1rem; color: #fff; letter-spacing: 0.01em; }
+    .chat-header-status {
+      font-size: 0.75rem;
+      color: rgba(255,255,255,0.7);
+      display: flex; align-items: center; gap: 4px;
+      margin-top: 2px;
+    }
+    .status-dot {
+      width: 7px; height: 7px;
+      background: #4ade80;
+      border-radius: 50%;
+      animation: status-pulse 2.5s infinite;
+    }
+    @keyframes status-pulse {
+      0%,100% { opacity: 1; }
+      50%      { opacity: 0.4; }
+    }
+    #chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 16px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: #f8f7ff;
+      scroll-behavior: smooth;
+    }
+    #chat-messages::-webkit-scrollbar { width: 5px; }
+    #chat-messages::-webkit-scrollbar-track { background: transparent; }
+    #chat-messages::-webkit-scrollbar-thumb { background: #c4b5fd; border-radius: 10px; }
+    .msg {
+      display: flex; gap: 8px;
+      animation: fadeSlideIn 0.3s ease;
+      max-width: 100%;
+    }
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .msg.bot { align-items: flex-end; }
+    .msg.bot .bubble {
+      background: #ffffff;
+      color: #1e1237;
+      border-radius: 18px 18px 18px 4px;
+      border: 1px solid #e9e3ff;
+      box-shadow: 0 2px 8px rgba(109,40,217,0.08);
+    }
+    .bot-avatar {
+      width: 30px; height: 30px;
+      background: linear-gradient(135deg, #6d28d9, #9333ea);
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .msg.user { flex-direction: row-reverse; }
+    .msg.user .bubble {
+      background: linear-gradient(135deg, #7c3aed, #a855f7);
+      color: #fff;
+      border-radius: 18px 18px 4px 18px;
+      box-shadow: 0 2px 12px rgba(124,58,237,0.3);
+    }
+    .bubble { padding: 10px 14px; font-size: 0.88rem; line-height: 1.6; max-width: 270px; word-wrap: break-word; }
+    .typing-indicator { display: flex; align-items: center; gap: 8px; }
+    .typing-dots {
+      display: flex; gap: 4px;
+      padding: 12px 16px;
+      background: #fff;
+      border-radius: 18px 18px 18px 4px;
+      border: 1px solid #e9e3ff;
+    }
+    .typing-dots span {
+      width: 7px; height: 7px;
+      background: #a78bfa;
+      border-radius: 50%;
+      animation: typingBounce 1.2s infinite;
+    }
+    .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes typingBounce {
+      0%,60%,100% { transform: translateY(0); opacity: 0.5; }
+      30%          { transform: translateY(-6px); opacity: 1; }
+    }
+    #questions-panel {
+      background: #fff;
+      border-top: 1px solid #ede9fe;
+      flex-shrink: 0;
+      max-height: 220px;
+      overflow-y: auto;
+      padding: 12px 12px 8px;
+    }
+    #questions-panel::-webkit-scrollbar { width: 4px; }
+    #questions-panel::-webkit-scrollbar-thumb { background: #c4b5fd; border-radius: 10px; }
+    .panel-label {
+      font-size: 0.7rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.1em;
+      color: #9333ea; margin-bottom: 8px; padding: 0 2px;
+    }
+    .questions-grid { display: flex; flex-direction: column; gap: 5px; }
+    .q-btn {
+      width: 100%; text-align: left;
+      padding: 9px 12px;
+      background: #f5f3ff;
+      border: 1.5px solid #e9e3ff;
+      border-radius: 10px;
+      font-size: 0.8rem;
+      color: #4c1d95;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      line-height: 1.4;
+      font-family: inherit;
+      display: flex; align-items: flex-start; gap: 8px;
+    }
+    .q-btn:hover { background: #ede9fe; border-color: #a78bfa; color: #3b0764; transform: translateX(3px); }
+    .q-btn:active { transform: translateX(3px) scale(0.98); }
+    .q-num {
+      flex-shrink: 0;
+      width: 18px; height: 18px;
+      background: linear-gradient(135deg, #7c3aed, #a855f7);
+      color: white;
+      border-radius: 50%;
+      font-size: 0.65rem; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      margin-top: 1px;
+    }
+    .chat-footer { background: #fff; border-top: 1px solid #ede9fe; padding: 8px 12px; flex-shrink: 0; }
+    #back-btn {
+      width: 100%;
+      padding: 8px 14px;
+      background: transparent;
+      border: 1.5px solid #c4b5fd;
+      border-radius: 8px;
+      color: #7c3aed;
+      font-size: 0.8rem; font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.2s ease;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    #back-btn:hover { background: #f5f3ff; border-color: #7c3aed; }
+    #back-btn.hidden { display: none; }
+    @media (max-width: 430px) {
+      #chatbot-window { width: calc(100vw - 32px); max-height: 520px; }
+      #chatbot-widget { bottom: 16px; right: 16px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ══════════════════════════════════════════════
+       CUSTOM CURSOR
+  ══════════════════════════════════════════════ -->
+  <div id="cursor"></div>
+  <div id="cursor-ring"></div>
+
+  <!-- ══════════════════════════════════════════════
+       CLOUD BACKGROUND
+       This div is the cloud sky layer. Clouds are
+       injected as child divs by JS below.
+       It sits at z-index:0 behind all page content.
+  ══════════════════════════════════════════════ -->
+  <div id="cloud-bg" aria-hidden="true">
+    <!-- Stars and cloud divs are injected by JS -->
+  </div>
+
+  <!-- Reading progress bar -->
+  <div id="progress"></div>
+
+  <!-- ══════════════════════════════════════════════
+       NAVBAR
+  ══════════════════════════════════════════════ -->
+  <nav id="navbar">
+    <a href="#home" class="nav-logo">Cross<span>Talk</span></a>
+    <ul class="nav-links" id="navLinks">
+      <li><a href="#home"    onclick="closeMenu()">Home</a></li>
+      <li><a href="#content" onclick="closeMenu()">Content</a></li>
+      <li><a href="#further" onclick="closeMenu()">Further Information</a></li>
+    </ul>
+    <div class="hamburger" id="hamburger" onclick="toggleMenu()">
+      <span></span><span></span><span></span>
+    </div>
+  </nav>
+
+  <!-- ══════════════════════════════════════════════
+       MAIN CONTENT
+  ══════════════════════════════════════════════ -->
+  <main>
+
+    <!-- ── HOME SECTION ── -->
+    <section id="home">
+      <p class="home-tag">A Generational Bridge Project</p>
+      <h1 class="home-title">Cross<em>Talk</em></h1>
+      <p class="home-subtitle">
+        The difference between Gen Z and Millennials — and how well they can communicate with each other.
+        Their struggles are not born of indifference, but of an undiscovered common language.
+      </p>
+      <a href="#content" class="cta-btn">Explore the Research</a>
+
+      <div class="home-cards" id="homeCards">
+
+        <!-- Communication intro card -->
+        <div class="gen-card" style="grid-column:1/-1; transition-delay:0.1s;">
+          <div class="gen-card-label">The Core Issue</div>
+          <h3>Communication</h3>
+          <p style="color:var(--accent);line-height:1.85;font-size:1rem;">
+            The two generations have different communication methods shaped by distinct technological, historical, and ethical trajectories.
+            Millennials prefer in-person interactions yet comfortably use social media and texting.
+            Gen Z, deeply digital by nature, struggles to communicate emotionally — further amplified by FOMO (Fear of Missing Out).
+            The communication gap exists not because they don't want to connect, but because they haven't found their <em style="color:var(--gold-light)">common language</em>.
+            That's where Cross Talk comes in.
+          </p>
+        </div>
+
+        <!-- Millennials card -->
+        <div class="gen-card" style="transition-delay:0.2s;">
+          <div class="gen-card-label">Generation</div>
+          <h3>Millennials</h3>
+          <ul>
+            <li>Draw information from diverse sources beyond social media</li>
+            <li>Prioritise family respect and cultural traditions deeply</li>
+            <li>Mindful of customs, committed to shared rituals</li>
+            <li>Strong capacity for clear, direct communication with parents</li>
+          </ul>
+          <div class="quote-block" style="margin-top:1.25rem;">
+            "They are not central to the conversation at all — they get angry quickly."
+          </div>
+        </div>
+
+        <!-- Gen Z card -->
+        <div class="gen-card" style="transition-delay:0.3s;">
+          <div class="gen-card-label">Generation</div>
+          <h3>Generation Z</h3>
+          <ul>
+            <li>Complete reliance on social media, leading to psychological strain</li>
+            <li>Tendency to challenge traditions without clear justification</li>
+            <li>Anxiety, lack of patience, and difficulty concentrating</li>
+            <li>Prefer face-to-face with family, yet favor social media with friends</li>
+          </ul>
+          <div class="quote-block" style="margin-top:1.25rem;">
+            "Ugly behaviours spread from TikTok to others, absorbed by one person and becoming an epidemic in a second."
+          </div>
+        </div>
+
+        <!-- Social & Cultural shift -->
+        <div class="social-card">
+          <h3>Social &amp; Cultural Shift</h3>
+          <p>
+            According to the theory of <em>Digital Natives vs. Digital Immigrants</em>, both generations have well-established social skills —
+            yet differ fundamentally in whether those skills are exercised online or offline.
+            Millennials were shaped by respectful speech, family communication, and shared customs.
+            Gen Z, having come of age during a global pandemic that severed traditional education and social customs,
+            is characterised by uncertainty, urgency, an embrace of equality, and a challenge to conventional standards.
+            <br /><br />
+            The crucial insight: Gen Z's negative differences are largely the result of inadequate or misdirected guidance —
+            and this is precisely where Millennials carry a responsibility.
+          </p>
+        </div>
+
+      </div>
+
+      <div class="scroll-indicator">
+        <span>Scroll</span>
+        <div class="scroll-line"></div>
+      </div>
+    </section>
+
+    <!-- ── CONTENT SECTION ── -->
+    <section id="content">
+      <div class="section-header">
+        <p class="tag">Research Findings</p>
+        <h2>The Hidden Cost<br /><em style="font-style:italic;color:var(--gold-light)">of Silence</em></h2>
+        <div class="divider"></div>
+        <p>Because of the great number of misconceptions caused by this lack of communication,
+        a healthy atmosphere is never discovered — which gives rise to a range of psychiatric consequences.</p>
+      </div>
+
+      <div class="mh-grid">
+        <div class="mh-card">
+          <span class="icon">🧠</span>
+          <h4>Anxiety</h4>
+          <p>Research indicates our world is heavily reliant on technology, contributing to Gen Z's elevated feelings of FOMO and adaptation anxiety. Studies also reveal that Millennials carry high levels of worry — the pressure manifests differently across generations, but the root is shared.</p>
+        </div>
+        <div class="mh-card">
+          <span class="icon">🌧</span>
+          <h4>Depression</h4>
+          <p>Depression remains common across both groups. Despite this, Gen Z is significantly more capable than Millennials of seeking and accepting psychiatric support — a cultural shift that carries its own weight of stigma and misunderstanding.</p>
+        </div>
+        <div class="mh-card">
+          <span class="icon">⚠️</span>
+          <h4>Substance Addiction</h4>
+          <p>Millennials remain the age group most at risk from alcohol and drug misuse. Gen Z, caught between high protection and unbridled freedom, faces the same severe challenge from a different angle — both populations left searching for escape.</p>
+        </div>
+        <div class="mh-card">
+          <span class="icon">💔</span>
+          <h4>Overwhelm</h4>
+          <p>More prevalent in Gen Z, but common in both generations — a shared state of being submerged. The sources are systemic, social, and deeply personal.</p>
+        </div>
+      </div>
+
+      <div class="section-header" style="margin-bottom:1.5rem;">
+        <p class="tag">Contributing Factors</p>
+        <h2 style="font-size:clamp(1.8rem,3vw,2.5rem);">What Drives the Overwhelm</h2>
+      </div>
+      <div class="causes-grid">
+        <div class="cause-pill">Lack of life purpose</div>
+        <div class="cause-pill">Absence of religious direction</div>
+        <div class="cause-pill">Social media stigma</div>
+        <div class="cause-pill">Financial debt</div>
+        <div class="cause-pill">Stigma in schools &amp; workplaces</div>
+        <div class="cause-pill">Climate change concerns</div>
+        <div class="cause-pill">Loss of interpersonal connection</div>
+      </div>
+
+      <div class="author-section" id="authorSection">
+        <p style="font-size:0.78rem;letter-spacing:0.3em;text-transform:uppercase;color:var(--gold);margin-bottom:1rem;">From the Authors</p>
+        <blockquote>
+          We all face challenges — psychological or financial — but the answers lie in accepting them and being open to change.
+          Whether you are a Millennial or a member of Generation Z, change will not come easily. But it begins with a conversation.
+        </blockquote>
+      </div>
+    </section>
+
+    <!-- ── FURTHER INFORMATION SECTION ── -->
+    <section id="further">
+      <div class="section-header">
+        <p class="tag">The Team</p>
+        <h2>Further<br /><em style="font-style:italic;color:var(--gold-light)">Information</em></h2>
+        <div class="divider"></div>
+        <p>The minds behind Cross Talk — a team of young researchers and developers committed to bridging generational divides.</p>
+      </div>
+
+      <div class="team-grid">
+        <div class="team-card">
+          <div class="team-avatar">KT</div>
+          <h4>Khaled Twig</h4>
+          <p class="age">Age 15</p>
+          <p class="role">Front-End Programmer</p>
+          <a href="mailto:khalediho80@gmail.com" class="email-link">khalediho80@gmail.com</a>
+        </div>
+        <div class="team-card">
+          <div class="team-avatar">LH</div>
+          <h4>Logina Hany</h4>
+          <p class="age">Age 16</p>
+          <p class="role">Marketer, Resourcer, Researcher &amp; Content Writer</p>
+          <a href="mailto:hanylogina167@gmail.com" class="email-link">hanylogina167@gmail.com</a>
+        </div>
+        <div class="team-card">
+          <div class="team-avatar">ME</div>
+          <h4>Marwan Elkholy</h4>
+          <p class="age">Age 16</p>
+          <p class="role">Web &amp; AI Developer</p>
+          <a href="mailto:marwanelkholycc@gmail.com" class="email-link">marwanelkholycc@gmail.com</a>
+        </div>
+        <div class="team-card">
+          <div class="team-avatar">MA</div>
+          <h4>Menna Ahmed</h4>
+          <p class="age">Age 16</p>
+          <p class="role">Marketer, Researcher, HR &amp; PR</p>
+          <a href="mailto:gmsaasd2@gmail.com" class="email-link">gmsaasd2@gmail.com</a>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ══════════════════════════════════════════════
+       FOOTER
+  ══════════════════════════════════════════════ -->
+  <footer>
+    <div class="footer-logo">Cross<span>Talk</span></div>
+    <p>A generational bridge project &nbsp;·&nbsp; 2025</p>
+  </footer>
+
+  <!-- ══════════════════════════════════════════════
+       CHATBOT WIDGET
+  ══════════════════════════════════════════════ -->
+  <div id="chatbot-widget">
+    <div id="chatbot-window" role="dialog" aria-label="CrossTalk Chatbot">
+      <div class="chat-header">
+        <div class="chat-header-avatar">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="8" width="18" height="13" rx="3"/>
+            <path d="M9 8V6a3 3 0 0 1 6 0v2"/>
+            <circle cx="9" cy="14" r="1" fill="white"/>
+            <circle cx="15" cy="14" r="1" fill="white"/>
+            <path d="M9 18h6"/>
+          </svg>
+        </div>
+        <div class="chat-header-info">
+          <div class="chat-header-name">CrossTalk Assistant</div>
+          <div class="chat-header-status">
+            <span class="status-dot"></span>
+            Always here to help
+          </div>
+        </div>
+      </div>
+      <div id="chat-messages" aria-live="polite"></div>
+      <div id="questions-panel">
+        <div class="panel-label">📋 Choose a question</div>
+        <div class="questions-grid" id="questions-grid"></div>
+      </div>
+      <div class="chat-footer">
+        <button id="back-btn" class="hidden" onclick="resetChat()">← Back to all questions</button>
+      </div>
+    </div>
+    <button id="chatbot-toggle" onclick="toggleChat()" aria-label="Open chat">
+      <span class="notif-dot" aria-hidden="true"></span>
+      <svg class="icon-robot" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="8" width="18" height="13" rx="3"/>
+        <path d="M9 8V6a3 3 0 0 1 6 0v2"/>
+        <circle cx="9" cy="14" r="1.2" fill="white" stroke="none"/>
+        <circle cx="15" cy="14" r="1.2" fill="white" stroke="none"/>
+        <path d="M9 18h6"/>
+        <line x1="12" y1="3" x2="12" y2="3.5" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+      <svg class="icon-close" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round">
+        <line x1="18" y1="6" x2="6" y2="18"/>
+        <line x1="6" y1="6" x2="18" y2="18"/>
+      </svg>
+    </button>
+  </div>
+
+  <!-- ══════════════════════════════════════════════
+       JAVASCRIPT
+  ══════════════════════════════════════════════ -->
+  <script>
+    /* ════════════════════════════════════════════
+       SECTION 1: CUSTOM CURSOR
+    ════════════════════════════════════════════ */
+    const cursor     = document.getElementById('cursor');
+    const cursorRing = document.getElementById('cursor-ring');
+    let mx = 0, my = 0, rx = 0, ry = 0;
+
+    document.addEventListener('mousemove', e => {
+      mx = e.clientX; my = e.clientY;
+      cursor.style.left = mx + 'px';
+      cursor.style.top  = my + 'px';
+    });
+
+    (function animateRing() {
+      rx += (mx - rx) * 0.12;
+      ry += (my - ry) * 0.12;
+      cursorRing.style.left = rx + 'px';
+      cursorRing.style.top  = ry + 'px';
+      requestAnimationFrame(animateRing);
+    })();
+
+    document.querySelectorAll('a, button, .gen-card, .mh-card, .team-card, .cause-pill').forEach(el => {
+      el.addEventListener('mouseenter', () => {
+        cursor.style.width = cursor.style.height = '20px';
+        cursor.style.background = 'var(--gold-light)';
+        cursorRing.style.width = cursorRing.style.height = '56px';
+        cursorRing.style.opacity = '0.35';
+      });
+      el.addEventListener('mouseleave', () => {
+        cursor.style.width = cursor.style.height = '12px';
+        cursor.style.background = 'var(--gold)';
+        cursorRing.style.width = cursorRing.style.height = '36px';
+        cursorRing.style.opacity = '0.5';
+      });
+    });
+
+    /* ════════════════════════════════════════════
+       SECTION 2: HAMBURGER MENU
+    ════════════════════════════════════════════ */
+    function toggleMenu() {
+      document.getElementById('hamburger').classList.toggle('open');
+      document.getElementById('navLinks').classList.toggle('open');
+    }
+    function closeMenu() {
+      document.getElementById('hamburger').classList.remove('open');
+      document.getElementById('navLinks').classList.remove('open');
+    }
+
+    /* ════════════════════════════════════════════
+       SECTION 3: NAVBAR SCROLL + PROGRESS BAR
+    ════════════════════════════════════════════ */
+    const navbar      = document.getElementById('navbar');
+    const progressBar = document.getElementById('progress');
+
+    window.addEventListener('scroll', () => {
+      navbar.classList.toggle('scrolled', window.scrollY > 60);
+      const docH = document.documentElement.scrollHeight - window.innerHeight;
+      progressBar.style.width = ((window.scrollY / docH) * 100) + '%';
+    });
+
+    /* ════════════════════════════════════════════
+       SECTION 4: SCROLL-TRIGGERED CARD ANIMATIONS
+    ════════════════════════════════════════════ */
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) entry.target.classList.add('visible');
+      });
+    }, { threshold: 0.1 });
+
+    document.querySelectorAll(
+      '#homeCards .gen-card, #homeCards .social-card, .mh-card, .cause-pill, .team-card, #authorSection'
+    ).forEach((el, i) => {
+      el.style.transitionDelay = (i * 0.08) + 's';
+      observer.observe(el);
+    });
+
+    /* ════════════════════════════════════════════
+       SECTION 5: ANIMATED CLOUD BACKGROUND
+       ─────────────────────────────────────────
+       Strategy:
+         • Stars  — tiny white dots with CSS twinkle
+         • Clouds — ellipse divs built with box-shadow
+                    to create multi-lobe fluffy shapes.
+                    Each cloud is a wrapper (.cloud) that
+                    translates horizontally, containing an
+                    inner div (.cloud-inner) that bobs
+                    vertically via CSS animation.
+         • All motion is CSS-animated (transform only)
+           for smooth 60fps GPU compositing.
+         • Cloud colours are lavender/violet tinted
+           whites to match the purple palette.
+    ════════════════════════════════════════════ */
+
+    const cloudBg = document.getElementById('cloud-bg');
+
+    /* ── 5a. Generate star particles ── */
+    function createStars(count) {
+      for (let i = 0; i < count; i++) {
+        const star = document.createElement('div');
+        star.className = 'star';
+        const size = 1 + Math.random() * 2.5;     // 1–3.5px
+        star.style.cssText = `
+          width: ${size}px;
+          height: ${size}px;
+          left: ${Math.random() * 100}%;
+          top: ${Math.random() * 100}%;
+          animation-duration: ${2 + Math.random() * 4}s;
+          animation-delay: ${Math.random() * 5}s;
+        `;
+        cloudBg.appendChild(star);
+      }
+    }
+
+    /* ── 5b. Build a single cloud element ──
+       Each cloud is constructed from box-shadows
+       on a small core div to create organic lobes.
+       @param cfg — configuration object with:
+         top        : vertical position (%)
+         startPct   : starting horizontal (vw units)
+         endPct     : ending horizontal (vw units)
+         width      : cloud body width (px)
+         height     : cloud body height (px)
+         duration   : drift cycle in seconds
+         delay      : animation start delay (s)
+         opacity    : max opacity (0–1)
+         floatAmt   : vertical float amount (px)
+         floatDur   : float cycle duration (s)
+         reverse    : bool — drift right-to-left
+         colorA/B   : two shadow colours for gradient feel
+    */
+    function createCloud(cfg) {
+      /* Outer wrapper — handles horizontal drift */
+      const cloud = document.createElement('div');
+      cloud.className = 'cloud';
+
+      /* Base size of the cloud "nucleus" */
+      const w = cfg.width;
+      const h = cfg.height;
+
+      /* Build the box-shadow string to create lobes.
+         Each shadow is an offset ellipse giving the
+         fluffy cumulus silhouette. */
+      const cA = cfg.colorA; // main lobe colour
+      const cB = cfg.colorB; // secondary lobe colour
+
+      /* Shadow recipe: x-offset, y-offset, blur, spread, colour
+         Negative spread pulls lobes tighter; positive spreads them. */
+      const shadows = [
+        /* Central big lobe */
+        `0px 0px ${h * 0.9}px ${h * 0.5}px ${cA}`,
+        /* Left lobe */
+        `${-w * 0.35}px ${h * 0.1}px ${h * 0.7}px ${h * 0.25}px ${cA}`,
+        /* Right lobe */
+        `${w * 0.35}px ${h * 0.1}px ${h * 0.7}px ${h * 0.25}px ${cA}`,
+        /* Top puff */
+        `${-w * 0.1}px ${-h * 0.3}px ${h * 0.6}px ${h * 0.15}px ${cB}`,
+        /* Top-right puff */
+        `${w * 0.2}px ${-h * 0.2}px ${h * 0.5}px ${h * 0.1}px ${cB}`,
+        /* Far-left wisp */
+        `${-w * 0.6}px ${h * 0.2}px ${h * 0.5}px 0px ${cA}`,
+        /* Far-right wisp */
+        `${w * 0.6}px ${h * 0.2}px ${h * 0.5}px 0px ${cA}`,
+      ].join(', ');
+
+      /* Inner div hosts the box-shadow lobes and vertical float */
+      const inner = document.createElement('div');
+      inner.className = 'cloud-inner';
+      inner.style.cssText = `
+        width: ${w}px;
+        height: ${h}px;
+        border-radius: 50%;
+        background: transparent;
+        box-shadow: ${shadows};
+        --float-y: -${cfg.floatAmt}px;
+        animation-duration: ${cfg.floatDur}s;
+        animation-delay: ${cfg.delay * 0.6}s;
+      `;
+
+      /* Horizontal drift: start slightly off-screen,
+         end far off the other side.
+         We use CSS custom properties fed into the
+         @keyframes cloudDrift / cloudDriftRev rules. */
+      const startX = cfg.reverse
+        ? `${110 + cfg.startPct}vw`   // right edge → left
+        : `${-30 - cfg.startPct}vw`;  // left edge → right
+
+      const endX = cfg.reverse
+        ? `${-30 - cfg.endPct}vw`
+        : `${110 + cfg.endPct}vw`;
+
+      cloud.style.cssText = `
+        top: ${cfg.top}%;
+        left: 0;
+        width: ${w}px;
+        height: ${h}px;
+        --start-x: ${startX};
+        --end-x: ${endX};
+        --cloud-opacity: ${cfg.opacity};
+        animation-name: ${cfg.reverse ? 'cloudDriftRev' : 'cloudDrift'};
+        animation-duration: ${cfg.duration}s;
+        animation-delay: ${cfg.delay}s;
+        animation-timing-function: linear;
+        animation-iteration-count: infinite;
+        animation: cloudFadeIn 3s ${cfg.delay}s forwards,
+                   ${cfg.reverse ? 'cloudDriftRev' : 'cloudDrift'} ${cfg.duration}s ${cfg.delay}s linear infinite;
+      `;
+
+      cloud.appendChild(inner);
+      cloudBg.appendChild(cloud);
+    }
+
+    /* ── 5c. Cloud colour palette ──
+       Lavender/violet tinted to blend with the dark purple site.
+       Kept semi-transparent so they read as atmospheric depth. */
+    const CLOUD_COLOURS = [
+      /* Soft violet-white pair */
+      { a: 'rgba(200,190,230,0.22)', b: 'rgba(180,165,215,0.14)' },
+      /* Blue-violet pair */
+      { a: 'rgba(180,170,240,0.18)', b: 'rgba(160,150,220,0.11)' },
+      /* Warm lavender pair */
+      { a: 'rgba(215,200,235,0.20)', b: 'rgba(195,180,225,0.12)' },
+      /* Pale indigo pair */
+      { a: 'rgba(175,165,225,0.16)', b: 'rgba(155,145,205,0.10)' },
+      /* Near-white pair for hero */
+      { a: 'rgba(230,225,245,0.24)', b: 'rgba(210,200,240,0.15)' },
+    ];
+
+    /* ── 5d. Cloud configuration table ──
+       Spread 18 clouds across 3 depth layers:
+         Layer 1 (bg)   — large, slow, very transparent
+         Layer 2 (mid)  — medium, moderate speed
+         Layer 3 (fg)   — smaller, faster, slightly opaque
+    */
+    const CLOUD_CONFIGS = [
+      /* ─ Layer 1: Background (slow, large, ghostly) ─ */
+      { top: 5,  startPct:5,  endPct:10, width:440, height:90,  duration:110, delay:0,    opacity:0.22, floatAmt:12, floatDur:14, reverse:false, ...CLOUD_COLOURS[0] },
+      { top: 18, startPct:20, endPct:15, width:520, height:100, duration:130, delay:15,   opacity:0.18, floatAmt:10, floatDur:17, reverse:true,  ...CLOUD_COLOURS[1] },
+      { top: 32, startPct:0,  endPct:5,  width:480, height:85,  duration:120, delay:30,   opacity:0.20, floatAmt:14, floatDur:12, reverse:false, ...CLOUD_COLOURS[2] },
+      { top: 50, startPct:10, endPct:20, width:560, height:95,  duration:140, delay:5,    opacity:0.17, floatAmt:8,  floatDur:19, reverse:true,  ...CLOUD_COLOURS[3] },
+      { top: 65, startPct:0,  endPct:8,  width:500, height:88,  duration:125, delay:40,   opacity:0.19, floatAmt:11, floatDur:15, reverse:false, ...CLOUD_COLOURS[4] },
+      { top: 80, startPct:15, endPct:10, width:460, height:80,  duration:115, delay:20,   opacity:0.21, floatAmt:13, floatDur:13, reverse:true,  ...CLOUD_COLOURS[0] },
+
+      /* ─ Layer 2: Midground (medium size, moderate speed) ─ */
+      { top: 10, startPct:8,  endPct:12, width:300, height:65,  duration:80,  delay:10,   opacity:0.26, floatAmt:16, floatDur:11, reverse:false, ...CLOUD_COLOURS[2] },
+      { top: 25, startPct:25, endPct:18, width:350, height:72,  duration:90,  delay:25,   opacity:0.24, floatAmt:14, floatDur:9,  reverse:true,  ...CLOUD_COLOURS[4] },
+      { top: 42, startPct:3,  endPct:7,  width:320, height:68,  duration:85,  delay:35,   opacity:0.25, floatAmt:18, floatDur:13, reverse:false, ...CLOUD_COLOURS[1] },
+      { top: 58, startPct:18, endPct:22, width:380, height:75,  duration:95,  delay:8,    opacity:0.23, floatAmt:12, floatDur:10, reverse:true,  ...CLOUD_COLOURS[3] },
+      { top: 74, startPct:5,  endPct:9,  width:330, height:70,  duration:88,  delay:45,   opacity:0.25, floatAmt:15, floatDur:12, reverse:false, ...CLOUD_COLOURS[0] },
+      { top: 88, startPct:12, endPct:16, width:360, height:73,  duration:92,  delay:18,   opacity:0.22, floatAmt:10, floatDur:14, reverse:true,  ...CLOUD_COLOURS[2] },
+
+      /* ─ Layer 3: Foreground (smaller, faster, slightly more opaque) ─ */
+      { top: 8,  startPct:0,  endPct:6,  width:200, height:48,  duration:55,  delay:5,    opacity:0.30, floatAmt:20, floatDur:8,  reverse:false, ...CLOUD_COLOURS[4] },
+      { top: 22, startPct:30, endPct:25, width:240, height:55,  duration:65,  delay:20,   opacity:0.28, floatAmt:18, floatDur:7,  reverse:true,  ...CLOUD_COLOURS[1] },
+      { top: 38, startPct:2,  endPct:4,  width:220, height:50,  duration:60,  delay:38,   opacity:0.29, floatAmt:22, floatDur:9,  reverse:false, ...CLOUD_COLOURS[3] },
+      { top: 55, startPct:22, endPct:28, width:260, height:58,  duration:68,  delay:12,   opacity:0.27, floatAmt:16, floatDur:11, reverse:true,  ...CLOUD_COLOURS[0] },
+      { top: 70, startPct:0,  endPct:3,  width:210, height:52,  duration:58,  delay:48,   opacity:0.28, floatAmt:24, floatDur:8,  reverse:false, ...CLOUD_COLOURS[2] },
+      { top: 85, startPct:20, endPct:24, width:250, height:56,  duration:62,  delay:30,   opacity:0.29, floatAmt:20, floatDur:10, reverse:true,  ...CLOUD_COLOURS[4] },
+    ];
+
+    /* ── 5e. Inject everything into the DOM ── */
+    createStars(80);
+    CLOUD_CONFIGS.forEach(createCloud);
+
+    /* ════════════════════════════════════════════
+       SECTION 6: CHATBOT WIDGET
+    ════════════════════════════════════════════ */
+
+    /* All 24 questions and answers from the Word document */
+    const QA = [
+      { q: "Do teenagers really study on AI?", a: "AI is considered one of the most efficient ways of studying as it is a huge gate for resources. So if your children or students study on AI, that is totally fine — unless they dismiss attention." },
+      { q: "Does social media just have negative impacts?", a: "Social media is considered a double-edged sword:\n\n✅ Positive side: studying, getting role models, communication with others, sharing experiences and entertainment.\n\n⚠️ Negative side: the wrong usage of it results in anxiety, depression, wrong beliefs, family breakup and electronic fraud.\n\nSo, when social media is used, it must be with limits and review." },
+      { q: "Can social media really influence us and our principles?", a: "Yes, social media has a great impact on our principles if you don't have a truly conscious mind — because of wrong role models, advertising wrong principles, and using unseen methods of influence." },
+      { q: "Can social media influence us to the point where we can't stop using it?", a: "That totally depends on the person. Such a stage is called \"brain rot.\" For that, we advise limiting hours for your usage based on how much social media can affect you." },
+      { q: "Is social media a cause of autism?", a: "There isn't evidence that screen media use causes autism, but there are a growing number of studies that link higher daily screen use with more autism-like symptoms in early childhood.\n\n• It's a good idea to avoid lots of screen time in infancy (birth to 18 months).\n• For children with social-emotional challenges, keep media to a minimum and use educational content.\n• Autism is a genetically driven condition — researchers think it is becoming more common due to diagnostic shifts, increased screening, and more premature births." },
+      { q: "Do Gen Z prefer physical or non-physical communication?", a: "Gen Z has a common collective memory and is comfortable using various devices and applications, blurring the lines between physical and digital communication.\n\nThe most prominent feature of Generation Z's communication is their heavy reliance on social media platforms — Facebook, Instagram, Twitter, Snapchat, and TikTok — which have revolutionized the way they interact and express themselves." },
+      { q: "Does the way parents interact with their children influence them and make them turn to social media more?", a: "The way of communication is a crucial thing to take care of, as all of us search for emotional safety and understanding. If Millennials do not emotionally contain their children, they will start to search for it outside — on social media.\n\nThe same principle applies when Generation Z interacts with Millennials." },
+      { q: "Why are parents not convinced about social media applications like Instagram and TikTok?", a: "Because they see that these applications have more negative effects than positive ones. The way to solve such a problem is to show that we as Generation Z are really using them for the right reasons — not just for wasting time with long-term mindless consumption." },
+      { q: "Why is it that fathers are often the ones who don't understand their children the most?", a: "Dads really do matter. Children need fathers — just as they need mothers — to love them, to be interested in them, and to respond to their needs.\n\nFathers make a vital contribution to their children's development. What fathers have to offer is different from what mothers offer, but it is just as important.\n\nFathers also matter because they are important role models in their children's future relationships.\n\nFor that, as a father, you must be engaged positively in your child's life." },
+      { q: "Why do parents always compare their children to others?", a: "Millennials thought that comparison is a way of motivating Gen Z to become better. But research shows that it is a totally wrong way to do so, because it results in negative impacts on Generation Z — such as loneliness, anxiety, and breaking down their personalities." },
+      { q: "What is Generation Z?", a: "Psychologically, Gen Z has been described as pragmatic, collaborative, and value-driven, with a strong emphasis on diversity and social justice.\n\n• US adolescent depression rates nearly doubled from 2009 to 2019.\n• Anxiety is substantially more prevalent in Generation Z than in any past three generations.\n• 84% of Gen Z believe mental health is a national crisis.\n• 65% of Gen Z reported at least one mental health problem in the past two years (2023)." },
+      { q: "What is the Millennium generation?", a: "Millennials are the largest adult cohort worldwide — approximately 23% of the world's population, having exceeded Baby Boomers.\n\nDr Abramson described this generation as 'digital natives' because millennials were the first generation to grow up with the internet.\n\nMillennials are also a highly educated generation — around 40% of people in their late 20s and 30s have graduated from university in the UK." },
+      { q: "Why couldn't parents be convinced that sometimes they are wrong?", a: "Because they believe they have far more experience than their children and trust that their decision is the best for them — especially if they have evidence that Gen Z are being careless." },
+      { q: "Why are parents objecting to the idea of traveling or living abroad?", a: "Their anxieties often include:\n\n💰 Financial Uncertainties: tuition, living expenses, and travel costs.\n🛡️ Safety & Security: concern about welfare in foreign countries.\n🌍 Adjustment: worry about new culture and language barriers.\n💼 Career Projections: whether studying abroad genuinely benefits career.\n\nTo bridge this gap: explain financial plans, explore safety measures, discuss cultural adjustments, describe career prospects, involve them in the process, and maintain transparent communication." },
+      { q: "Can social media open our minds to things that are bigger than us?", a: "Yes. Social media platforms use algorithms specifically designed to influence users and their behavior.\n\nThe most effective platforms show a curated version of the world. Everything you read, comment on, and share shapes how your brain processes information.\n\nYour online social environment is constantly giving your brain new inputs — so yes, social media can open our minds to things much bigger than ourselves." },
+      { q: "Why do parents experience anxiety when their children form friendships online?", a: "Because online friendships must be made with conscious awareness in order to determine whether that friend is good or bad. That anxiety comes from parents doubting Gen Z's ability to make that judgment consciously." },
+      { q: "Why is it difficult to discuss things with parents, or why can't we explain our point of view to them?", a: "Some ways to prepare for a difficult conversation:\n\n1️⃣ Identify the Main Topic\n2️⃣ Prepare Your Points — write down Who, What, Where, When, How, Why.\n3️⃣ Learn Effective Communication Techniques:\n   • Practice discernment — know when to address an issue vs. step away.\n   • Reframe the argument — seek mutual understanding.\n   • Be honest — remain calm and respectful.\n   • Take turns — don't speak over each other.\n   • Set boundaries — protect your time, energy, and feelings." },
+      { q: "How can an apology be presented?", a: "Apologizing concepts are the same in both generations. An apology can be direct or indirect, depending on the person's ability to show feelings — so we must ease that process for each individual.\n\nAn apology can come as an act, a touch, or words — not simply \"I am sorry.\"" },
+      { q: "Does Generation Z know how to express their feelings? Why does Gen Z get angry so easily?", a: "Based on research, Gen Z explained that they cannot cope with expressing emotions because they do not have the relevant knowledge and experience.\n\nThey said: \"I don't know how to talk about emotions at all — no one taught me that.\"\n\n\"We do not regulate emotions, we hide them deep.\"\n\n\"I express myself with GIFs; I send emojis to my parents.\"\n\nGen Zers feel more listened to in the digital world than in the real world — which adds to their frustration and sadness." },
+      { q: "What do people most misunderstand or get wrong about Gen Zers?", a: "For quite a while, people were critical of what they saw as a generation that was too coddled and \"soft.\" Gen Zers were called \"snowflakes\" and \"unwilling to grow up.\" But much of that negative judgment came from a misunderstanding of what it is like to grow up in today's world compared to previous generations." },
+      { q: "Do you think Gen Zers get an undeserved bad rap?", a: "Yes, but that is changing. Of late, many people are beginning to appreciate the strength and pragmatism of Gen Zers." },
+      { q: "What were you most surprised to learn about Gen Zers?", a: "The biggest surprise came in response to: \"What type of communication do you like best?\" The expectation was a digital answer — text, email, DM, FaceTime — but instead, nearly every single person said they preferred face-to-face communication." },
+      { q: "As Gen Zers enter the workforce, what would be helpful for other generations to know?", a: "Recognize that Gen Zers are used to working collaboratively and flexibly, with an eye to being efficient. They are pragmatic and value direct communication, authenticity, and relevance. They are motivated by work that is meaningful and purposeful." },
+      { q: "Why are parents objecting when their children form online friendships or relationships?", a: "Because online friendships must be made with conscious awareness. Parents worry that their children cannot yet determine whether an online friend is trustworthy or harmful. That anxiety stems from doubting Gen Z's ability to make that judgment safely — especially with strangers on the internet." }
+    ];
+
+    /* Chatbot state */
+    let isOpen        = false;
+    let answerShown   = false;
+    let typingTimeout = null;
+
+    /* Render questions on page load */
+    window.addEventListener('DOMContentLoaded', () => {
+      renderQuestions();
+      addWelcomeMessage();
+    });
+
+    function renderQuestions() {
+      const grid = document.getElementById('questions-grid');
+      grid.innerHTML = '';
+      QA.forEach((item, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'q-btn';
+        btn.setAttribute('aria-label', `Question ${idx + 1}: ${item.q}`);
+        btn.innerHTML = `<span class="q-num">${idx + 1}</span><span>${item.q}</span>`;
+        btn.addEventListener('click', () => handleQuestion(idx));
+        grid.appendChild(btn);
+      });
+    }
+
+    function addWelcomeMessage() {
+      addBotMessage("👋 Hi! I'm the CrossTalk Assistant. I can answer 24 questions about Gen Z, Millennials, social media, and family communication.\n\nPick a question below to get started!");
+    }
+
+    function toggleChat() {
+      const widget = document.getElementById('chatbot-widget');
+      isOpen = !isOpen;
+      widget.classList.toggle('open', isOpen);
+      document.getElementById('chatbot-toggle').setAttribute('aria-label', isOpen ? 'Close chat' : 'Open chat');
+    }
+
+    function handleQuestion(idx) {
+      addUserMessage(QA[idx].q);
+      document.getElementById('questions-panel').style.display = 'none';
+      document.getElementById('back-btn').classList.remove('hidden');
+      answerShown = true;
+      showTyping(() => addBotMessage(QA[idx].a));
+    }
+
+    function resetChat() {
+      if (typingTimeout) { clearTimeout(typingTimeout); typingTimeout = null; }
+      document.getElementById('chat-messages').innerHTML = '';
+      addWelcomeMessage();
+      document.getElementById('questions-panel').style.display = '';
+      document.getElementById('back-btn').classList.add('hidden');
+      answerShown = false;
+    }
+
+    function addBotMessage(text) {
+      const msgs = document.getElementById('chat-messages');
+      const msg = document.createElement('div');
+      msg.className = 'msg bot';
+      msg.innerHTML = `
+        <div class="bot-avatar">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="8" width="18" height="13" rx="3"/>
+            <path d="M9 8V6a3 3 0 0 1 6 0v2"/>
+            <circle cx="9" cy="14" r="1" fill="white" stroke="none"/>
+            <circle cx="15" cy="14" r="1" fill="white" stroke="none"/>
+          </svg>
+        </div>
+        <div class="bubble">${formatText(text)}</div>`;
+      msgs.appendChild(msg);
+      scrollToBottom();
+    }
+
+    function addUserMessage(text) {
+      const msgs = document.getElementById('chat-messages');
+      const msg = document.createElement('div');
+      msg.className = 'msg user';
+      msg.innerHTML = `<div class="bubble">${escapeHtml(text)}</div>`;
+      msgs.appendChild(msg);
+      scrollToBottom();
+    }
+
+    function showTyping(callback) {
+      const msgs = document.getElementById('chat-messages');
+      const typingEl = document.createElement('div');
+      typingEl.className = 'msg bot typing-indicator';
+      typingEl.id = 'typing-indicator';
+      typingEl.innerHTML = `
+        <div class="bot-avatar">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="8" width="18" height="13" rx="3"/>
+          </svg>
+        </div>
+        <div class="typing-dots"><span></span><span></span><span></span></div>`;
+      msgs.appendChild(typingEl);
+      scrollToBottom();
+      typingTimeout = setTimeout(() => {
+        const ind = document.getElementById('typing-indicator');
+        if (ind) ind.remove();
+        callback();
+        typingTimeout = null;
+      }, 900 + Math.random() * 600);
+    }
+
+    function formatText(text) { return escapeHtml(text).replace(/\n/g, '<br/>'); }
+    function escapeHtml(str) {
+      return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+    function scrollToBottom() {
+      const msgs = document.getElementById('chat-messages');
+      msgs.scrollTop = msgs.scrollHeight;
+    }
+
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && isOpen) toggleChat(); });
+
+  </script>
+</body>
+</html>
